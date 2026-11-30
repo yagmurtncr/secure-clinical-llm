@@ -1,4 +1,4 @@
-# secure-clinical-llm
+# secure-clinical-llm: explain lab reports with AI, without patient data leaving the hospital
 
 [![tests](https://github.com/yagmurtncr/secure-clinical-llm/actions/workflows/tests.yml/badge.svg)](https://github.com/yagmurtncr/secure-clinical-llm/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
@@ -14,7 +14,22 @@ design stops protecting you.
 > model. This project runs a strong open model (default: Qwen2.5-7B-Instruct) across ordinary machines, keeps
 > identifiers inside a trusted gateway, and measures what that costs.
 
+**English** · [Türkçe](README.tr.md)
+
+## What is this?
+
+Lab reports are hard to read, and a language model could explain them in plain words. But hospitals cannot send patient data to a cloud service, and they rarely own one GPU big enough for a good model. This project runs a strong open model **inside the hospital, spread over ordinary machines**, removes names and ID numbers **before** the model sees anything, and checks every answer against the report before it reaches the clinician.
+
+- **No identifiers leak:** with the fine-tuned clinical name detector, **0 of 1,000** held-out test documents leaked a patient identifier.
+- **No invented high / low claims:** values are flagged in code, so wrong "high/low" statements dropped from **36% to 0%**.
+- **Same answers, split or not:** the model split across 3 machines gives token-identical output to the full model, and the encrypted links add only about 17 ms per token in a small CPU test.
+
+![How a lab report is explained safely](docs/images/how_it_works_en.svg)
+
 ## How a request flows
+
+<details>
+<summary>Detailed request flow</summary>
 
 ```mermaid
 flowchart LR
@@ -39,6 +54,8 @@ flowchart LR
 ```
 
 <sub>Layer ranges shown for Qwen2.5-7B (28 layers, 3 nodes). The gateway relays the hidden state to each node in turn.</sub>
+
+</details>
 
 ## Design decisions
 
@@ -166,6 +183,8 @@ status line itself; an NLI-based checker for free wording is still open.
 
 ### 6. Do computed flags reduce hallucination? (ablation)
 
+![Wrong high / low claims in answers](docs/images/flags_en.svg)
+
 Same pipeline, same 50 synthetic reports, with and without the computed-flags table in the prompt
 (Qwen2.5-1.5B-Instruct on CPU, greedy decoding, 160 new tokens). 95% intervals from a paired bootstrap over
 reports (`results/grounding_qwen1.5b_cpu_n50.json`).
@@ -188,6 +207,8 @@ python eval/grounding_eval.py --model Qwen/Qwen2.5-7B-Instruct --n 50 --device c
 ```
 
 ### 7. Making masking the guarantee: clinical NER fine-tune + fail-closed gate
+
+![Documents that leak at least one patient identifier](docs/images/leak_en.svg)
 
 Sections 3 and 9 show that whatever enters the model can be read back by a node, so the question that matters
 for privacy is: **how often does an identifier reach the nodes unmasked?** To measure it honestly, a new
